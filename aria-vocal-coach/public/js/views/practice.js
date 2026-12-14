@@ -16,6 +16,7 @@ import { summarizeTake } from '../teacherTalk.js';
 import { takeRecord, logEntry, worthKeeping, pickThen, DAY } from '../progress.js';
 import { saveTake, takesFor } from '../takes.js';
 import { usualTone } from '../audio/tone.js';
+import { splitPhrases, phraseReport, weakPhrases, phraseAdvice, clock } from '../audio/phrases.js';
 
 /**
  * @param {HTMLElement} el
@@ -208,7 +209,9 @@ export function practiceView(el, _params = [], opts = {}) {
   const label = (m) => (sargam() ? swaraName(m, p.sa) : noteName(m));
 
   function render(u) {
-    canvas.draw({ now: u.t, targets: p.targets, trail: session.trail, result: (i) => session.noteResult(i), tolerance: p.tolerance });
+    // The canvas keeps this frame and redraws it on resize, after the take too: hold this session, not the variable.
+    const live = session;
+    canvas.draw({ now: u.t, targets: p.targets, trail: live.trail, result: (i) => live.noteResult(i), tolerance: p.tolerance });
     ui.progress.style.width = `${u.progress * 100}%`;
     if (u.countdown !== lastCount) {
       ui.countdown.innerHTML = u.countdown ? `<div class="countdown">${u.countdown}</div>` : '';
@@ -298,6 +301,11 @@ export function practiceView(el, _params = [], opts = {}) {
       .map((n) => `<span class="${n.hit ? 'hit' : 'miss'}" title="${esc(noteName(n.midi))}: ${n.voicedFrac > 0.3 ? `${Math.round(n.meanErr)}¢` : 'not sung'}">${esc(nm(n.midi))}</span>`)
       .join('');
     const showHold = p.riyaaz || p.focus === 'stability';
+    // Songs: line by line — which lines went wrong, how, and a way to drill each until it lands.
+    const lines = p.focus === 'song' && !p.line ? splitPhrases(p.targets) : [];
+    const report = lines.length >= 2 ? phraseReport(result, lines) : [];
+    const weak = weakPhrases(report);
+    const noteLabel = (m) => (hasSa && store.settings.notation === 'sargam' ? `${swaraName(m, p.sa)} (${noteName(m)})` : noteName(m));
 
     const box = el.querySelector('#results');
     box.innerHTML = `
@@ -329,6 +337,7 @@ export function practiceView(el, _params = [], opts = {}) {
           <div><b>Your teacher</b>${note.lines.map((l) => `<p>${esc(l)}</p>`).join('')}</div>
         </div>
       </div>
+      ${report.length ? linesBlock(report, weak, lines, p, noteLabel) : ''}
       ${riy ? riyaazBlock(riy) : ''}
       ${result.tone ? toneBlock(result.tone, usual) : ''}
       ${styleCmp ? styleBlock(styleCmp, styleRec) : ''}
@@ -357,6 +366,12 @@ export function practiceView(el, _params = [], opts = {}) {
       handoff.teacherFocus = summarizeTake(p, result, { styleCmp, insights });
       location.hash = '#/teacher/ask';
     });
+    const drill = (stats) => {
+      handoff.drill = { p, lines: stats.map((s) => ({ phrase: lines[s.n - 1], stats: s })) };
+      location.hash = `#/drill/${Date.now()}`;
+    };
+    box.querySelector('#fix-all')?.addEventListener('click', () => drill(weak));
+    box.querySelectorAll('[data-fix]').forEach((b) => b.addEventListener('click', () => drill(weak.filter((s) => s.n === Number(b.dataset.fix)))));
     box.querySelector('#next-rx')?.addEventListener('click', () => {
       const h = riyaazHandoff(nextRx.id);
       if (h) goPractice(h);
@@ -475,6 +490,42 @@ function riyaazBlock(riy) {
         ${riy.after.nextTier ? `<span class="small muted">${riy.after.nextTier.min - riy.after.score} to ${esc(riy.after.nextTier.name)}</span>` : ''}
       </div>
       <div class="bar gold" style="margin-top:8px"><span style="width:${riy.after.score}%"></span></div>
+    </div>`;
+}
+
+/** Songs: the lines that went wrong, what went wrong in each, and buttons to drill them. */
+function linesBlock(report, weak, lines, p, label) {
+  const words = (phrase) =>
+    phrase.indices
+      .map((i) => p.targets[i]?.lyric)
+      .filter(Boolean)
+      .join(' ')
+      .slice(0, 60);
+  if (!weak.length) {
+    return `
+      <div class="card" style="margin-top:14px">
+        <h3 style="margin:0">🎯 Line by line</h3>
+        <p class="muted" style="margin:8px 0 0">All ${report.length} lines landed. Next step: sing it without the guide, or in your own key from memory.</p>
+      </div>`;
+  }
+  const rows = weak
+    .map((s) => {
+      const a = phraseAdvice(s, { label, when: clock });
+      const lyric = words(lines[s.n - 1]);
+      return `
+        <li class="line-row">
+          <div class="row between"><b>Line ${s.n} · ${clock(s.start)}–${clock(s.end)}${lyric ? ` · “${esc(lyric)}”` : ''}</b><button class="btn ghost small" data-fix="${s.n}">Fix this line</button></div>
+          <div class="small muted">${esc(a.headline)}</div>
+          <ul class="line-tips">${a.tips.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
+        </li>`;
+    })
+    .join('');
+  const passed = report.filter((s) => s.passed).length;
+  return `
+    <div class="card glow" style="margin-top:14px">
+      <div class="row between"><h3 style="margin:0">🎯 Where to improve</h3><span class="pill">${passed} of ${report.length} lines landed</span></div>
+      <ul class="line-list">${rows}</ul>
+      <div class="row" style="margin-top:12px"><button class="btn" id="fix-all">🔁 Fix ${weak.length === 1 ? 'it' : `these ${weak.length} lines`} one by one</button><span class="small muted">Listen, sing it back, and repeat until each line lands.</span></div>
     </div>`;
 }
 

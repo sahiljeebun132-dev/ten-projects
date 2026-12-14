@@ -11,6 +11,7 @@ import { riyaazView } from './views/riyaaz.js';
 import { teacherView } from './views/teacher.js';
 import { liveView } from './views/live.js';
 import { progressView } from './views/progress.js';
+import { drillView } from './views/drill.js';
 import { clearTakes } from './takes.js';
 import { engine, handoff, updateInputPill } from './engine.js';
 import { state as store, setSetting, resetProgress } from './store.js';
@@ -29,8 +30,9 @@ const ROUTES = {
   teacher: teacherView,
   live: liveView,
   progress: progressView,
+  drill: drillView,
 };
-const TAB_FOR = { lesson: 'learn', range: 'home', song: 'songs', coach: 'home', live: 'teacher', progress: 'home' };
+const TAB_FOR = { lesson: 'learn', range: 'home', song: 'songs', coach: 'home', live: 'teacher', progress: 'home', drill: 'songs' };
 
 /** The practice screen belongs to whichever tab opened it. */
 function practiceTab() {
