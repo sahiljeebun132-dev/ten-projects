@@ -6,7 +6,8 @@ export class PracticeSession {
   /**
    * @param {object} o
    * @param {{ctx: AudioContext, input: import('./input.js').VoiceInput, guide: import('./guide.js').Guide}} o.engine
-   * @param {Array} o.targets   [{midi, start, dur, glideTo?, role, lyric?}]
+   * @param {Array} o.targets   [{midi, start, dur, glideTo?, role, lyric?, silent?}] — a silent listen note is
+   *                            heard from the backing (the original singer), not the guide
    * @param {boolean} o.guideOnSing  play the guide on 'sing' notes too (sing-along)
    * @param {AudioBuffer} [o.backing]  original song audio, aligned with target times
    */
@@ -36,7 +37,7 @@ export class PracticeSession {
 
     if (!this.backing) for (let i = 0; i < 4; i++) guide.click(this.t0 - (4 - i) * beat, i === 0);
     for (const t of this.targets) {
-      if (t.role === 'listen' || this.guideOnSing) {
+      if (t.role === 'listen' ? !t.silent : this.guideOnSing) {
         guide.note(t.midi, this.t0 + t.start, t.dur, { glideTo: t.glideTo ?? null, vel: t.role === 'listen' ? 0.34 : 0.22 });
       }
     }

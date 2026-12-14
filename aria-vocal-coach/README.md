@@ -8,7 +8,7 @@ Aria listens to your voice in real time and coaches you from your very first not
 cd aria-vocal-coach
 npm install        # one dependency: the official Anthropic SDK (for the talking teacher)
 npm start          # → http://localhost:5190
-npm test           # 98 tests: pitch, tone, melody, scoring, coach, riyaaz, style learning, teacher, chat, live lessons, progress, server security
+npm test           # 104 tests: pitch, tone, song lines, melody, scoring, coach, riyaaz, style learning, teacher, chat, live lessons, progress, server security
 ```
 
 Node 20+. Open the URL in Chrome/Edge and allow the microphone. **Headphones give the most accurate coaching** (the mic won't hear the guide tones or tanpura). No mic? Settings → **Demo voice** runs a simulated singer so you can try everything.
@@ -39,11 +39,13 @@ The key stays in the server process — the browser never sees it. Each question
 | **Beginner → Master path** | 5 levels × 4 lessons: breath, pitch matching, sirens, scales, intervals, arpeggios, crescendo, vibrato, agility runs, chromatic precision and solo songs. |
 | **Songs — Hindi & world** | Search Apple's India or global catalogue (Devanagari works too), browse live Indian charts (Bollywood, Indian Pop, Sufi & Ghazals, Bhakti, Classical) or tap a singer. Aria extracts the sung melody from the track, detects its key and Sa, and coaches you: with the original, in your key, or **in your Sa** with the tanpura. Upload full songs or a cappella files too. |
 | **📈 Progress you can hear** | Aria keeps your recordings in the browser: for each exercise or song, your first take, your best, your latest three and your best of each week for six months (star any take to keep it for good). **Then & now** puts where you started beside your latest take — play both, see both pitch lines and the score change — and **What changed?** has the teacher (Claude) compare them from their numbers and pitch pictures. Week-by-week charts show in tune, steadiness and timing over 12 weeks, every results screen offers *“You, 23 days ago”*, and once a month the home screen invites you to hear how far you've come. |
+| **🎯 Fix it line by line** | After you sing a song, Aria splits it into lines at the breaths and shows **where to improve**: the lines that didn't land, how far off you were and which way (“about 40¢ flat, the hardest note is Pa at 0:14 — aim higher”), skipped notes and scoops. **Fix them one by one** drills each line: hear it (from the original singer when the song has its track), sing it back, hear what to change, and repeat until it lands. After two misses it slows down with the guide singing along, then asks for one more go on your own. When every line is done, sing the whole song again. |
 | **Progress** | XP, streaks, skill bars, unlockable lessons and riyaaz stages, learned styles — saved in the browser. |
 
 ## How the audio works
 
 - `public/js/audio/pitch.js` — YIN fundamental-frequency detector (±5¢ on test tones).
+- `public/js/audio/phrases.js` — line-by-line song coaching: splits a song into lines at the breaths (pickup notes join their line), scores each line from the take's per-note results, ranks the weak ones, writes the advice, and turns a line into a listen-then-sing-back exercise (with the original recording's slice of the line, or slower with the guide).
 - `public/js/audio/tone.js` — tone colour per voiced frame from a second, 4096-sample analyser window: HNR from the normalised autocorrelation over the last three periods (searching ±3% of the pitch, so vibrato doesn't read as breathiness), H1–H2 and the singing power ratio from the spectrum. A take's tone is the median over its sung frames (onsets skipped), with a room check from the quiet between notes. It's reported beside the score, never in it.
 - `public/js/audio/melody.js` — melody extraction from mixed audio: centre-channel weighting, harmonic-summation salience, Viterbi pitch tracking, note segmentation. Runs in a Web Worker.
 - `public/js/audio/style.js` — vocal style analysis from any pitch track (held notes, vibrato, ornament turns, slides, scoops, phrasing), profile aggregation, comparison and style drills.
