@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { splitPhrases, phraseStats, phraseReport, weakPhrases, phraseAdvice, phraseExercise, passes, clock, PASS } from '../public/js/audio/phrases.js';
+import { splitPhrases, phraseStats, phraseReport, weakPhrases, phraseAdvice, phraseExercise, progressText, passes, clock, PASS, HELPER_SPEED } from '../public/js/audio/phrases.js';
 import { scoreTake } from '../public/js/audio/scoring.js';
 
 const note = (midi, start, dur = 0.6, extra = {}) => ({ midi, start, dur, role: 'sing', ...extra });
@@ -52,6 +52,7 @@ test('a song splits into lines at the breaths, and a lone pickup joins the line 
   const legato = [note(60, 0, 0.9), note(62, 1, 0.9), note(64, 2, 0.9), note(65, 3, 1.75), note(67, 5, 0.9), note(65, 6, 0.9), note(64, 7, 0.9)];
   assert.deepEqual(splitPhrases(legato).map((l) => l.indices), [[0, 1, 2, 3], [4, 5, 6]]);
   assert.deepEqual(splitPhrases([note(60, 0, 3)]).map((l) => l.indices), [[0]], 'one long note is still a line');
+  assert.deepEqual(splitPhrases([note(60, 0, 4), note(62, 4.1, 4)]).map((l) => l.indices), [[0], [1]], 'two long notes past the limit are cut too');
   assert.deepEqual(splitPhrases([]), []);
   assert.equal(clock(75.4), '1:15');
 });
@@ -124,6 +125,15 @@ test('a line becomes "hear it, then sing it back", with the original singer when
   assert.equal(singBack[0].start, 0.15 + 2.7 + 1, 'after the line and two beats of breath');
   assert.equal(ex.guideOnSing, false);
   assert.deepEqual(ex.line.indices, [4, 5, 6, 7]);
+  assert.deepEqual(
+    singBack.map((t) => t.midi),
+    line2.indices.map((i) => SONG[i].midi),
+    'the sung-back notes are the line’s own notes',
+  );
+  assert.deepEqual(
+    listen.map((t) => t.midi),
+    line2.indices.map((i) => SONG[i].midi),
+  );
   assert.equal(ex.songKey, 'song-1 · line 2');
   assert.equal(phraseExercise(p, splitPhrases(SONG)[0], { original: true }).backingWindow[0], 0, 'never before the start of the track');
 
@@ -132,7 +142,9 @@ test('a line becomes "hear it, then sing it back", with the original singer when
   assert.equal(helper.guideOnSing, true);
   assert.ok(helper.targets.every((t) => !t.silent));
   const hs = helper.targets.filter((t) => t.role === 'sing');
-  assert.equal(Math.round((hs[1].start - hs[0].start) * 100) / 100, 0.88, '25% slower');
+  assert.equal(HELPER_SPEED, 0.75);
+  assert.equal(Math.round((hs[1].start - hs[0].start) * 100) / 100, 0.93, '0.7 s apart at 75% speed');
+  assert.equal(Math.round(hs[0].dur * 100) / 100, 0.8, 'notes held 1/0.75 as long');
   assert.equal(phraseExercise({ ...p, backing: null }, line2).backingWindow, null);
 
   // Sing the line back in tune: it scores and passes against the exercise's own line.
@@ -140,4 +152,14 @@ test('a line becomes "hear it, then sing it back", with the original singer when
   const s = phraseStats(r, ex.line);
   assert.equal(s.notes, 4);
   assert.equal(s.passed, true);
+});
+
+test('each try is compared with the last: notes in tune, else how much of the line was on pitch', () => {
+  const s = (hits, accuracy) => ({ hits, notes: 6, accuracy });
+  assert.equal(progressText(s(4, 60), s(2, 55)), '4 of 6 notes now, up from 2.');
+  assert.equal(progressText(s(2, 40), s(3, 55)), '2 of 6 notes now, down from 3.');
+  assert.equal(progressText(s(3, 58), s(3, 41)), '3 of 6 notes in tune, 58% of the line on pitch (up from 41%).');
+  assert.equal(progressText(s(3, 40), s(3, 52)), '3 of 6 notes in tune, 40% of the line on pitch (down from 52%).');
+  assert.equal(progressText(s(3, 42), s(3, 41)), '3 of 6 notes in tune, 42% of the line on pitch.', 'a point or two is noise');
+  assert.equal(progressText(s(3, 42), null), '3 of 6 notes in tune, 42% of the line on pitch.');
 });

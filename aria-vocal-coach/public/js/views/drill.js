@@ -7,7 +7,7 @@ import { handoff, speak } from '../engine.js';
 import { state as store } from '../store.js';
 import { noteName } from '../audio/notes.js';
 import { swaraName } from '../audio/sargam.js';
-import { phraseExercise, phraseStats, phraseAdvice, clock } from '../audio/phrases.js';
+import { phraseExercise, phraseStats, phraseAdvice, progressText, clock } from '../audio/phrases.js';
 import { practiceView } from './practice.js';
 import { goPractice } from '../runners.js';
 
@@ -174,7 +174,7 @@ export function drillView(el) {
 
     if (!st.helper) st.missesAlone++;
     const a = phraseAdvice(s, { label });
-    const progress = prev && s.hits !== prev.hits ? `${s.hits} of ${s.notes} notes now, ${s.hits > prev.hits ? 'up' : 'down'} from ${prev.hits}.` : `${s.hits} of ${s.notes} notes in tune, ${s.accuracy}% of the line on pitch.`;
+    const progress = progressText(s, prev);
     let help = '';
     if (!st.helper && st.missesAlone >= HELP_AFTER) {
       st.helper = true;
@@ -191,18 +191,21 @@ export function drillView(el) {
   function renderDone() {
     stageCleanup?.();
     stageCleanup = null;
+    const left = st.done.filter((x) => x.skipped).length;
+    const landed = st.done.length - left;
+    const heading = left ? `Done for now: ${landed} landed, ${left} left for later` : '🎉 Every line done';
     const rows = st.done
       .map((x) => `<li>Line ${x.n}: ${x.skipped ? 'left for later' : `landed after ${x.tries} ${x.tries === 1 ? 'try' : 'tries'}${x.helped ? ' (with the guide first)' : ''}`}</li>`)
       .join('');
     el.querySelector('#line').innerHTML = `
       <div class="card gold-card stack" style="margin-top:14px">
-        <h2 style="margin:0">🎉 Every line done</h2>
+        <h2 style="margin:0">${esc(heading)}</h2>
         <ul class="line-tips">${rows}</ul>
-        <p class="muted" style="margin:0">Now put it back together: sing the whole song and see how the lines hold up.</p>
+        <p class="muted" style="margin:0">${left ? `Sing the whole song now, and come back to the line${left === 1 ? '' : 's'} you left another day.` : 'Now put it back together: sing the whole song and see how the lines hold up.'}</p>
         <div class="row"><button class="btn" id="whole">🎤 Sing the whole song</button><a class="btn ghost" href="${esc(p.backHref || '#/songs')}">Back to the song</a></div>
       </div>`;
     el.querySelector('#whole').addEventListener('click', () => goPractice({ ...p }));
-    speak('Every line done. Now sing the whole song.', { force: true });
+    speak(left ? `${landed} landed and ${left} left for later. Now sing the whole song.` : 'Every line done. Now sing the whole song.', { force: true });
   }
 
   renderLine();

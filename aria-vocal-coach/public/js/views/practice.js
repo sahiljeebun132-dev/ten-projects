@@ -284,7 +284,7 @@ export function practiceView(el, _params = [], opts = {}) {
     const usual = usualTone(store.progress.log); // before this take joins the log
     const kept = worthKeeping(result) ? keepTake({ takeId, kind, result, finished, seconds }) : Promise.resolve(null);
     if (embedded) {
-      recordTake(condense(result, { id: takeId, kind: p.riyaaz ? 'riyaaz' : p.lessonId ? 'lesson' : p.styleDrill ? 'style' : 'exercise', title: p.title, styleMatch: styleCmp?.match }));
+      recordTake(condense(result, { id: takeId, kind, title: p.title, styleMatch: styleCmp?.match }));
       showEmbeddedResults(result, { gained, styleCmp, styleRec, riy, finished });
       opts.onTake?.({ p, result, frames: finished?.frames || [], styleCmp, insights, seconds });
       return;
@@ -303,7 +303,7 @@ export function practiceView(el, _params = [], opts = {}) {
     const showHold = p.riyaaz || p.focus === 'stability';
     // Songs: line by line — which lines went wrong, how, and a way to drill each until it lands.
     const lines = p.focus === 'song' && !p.line ? splitPhrases(p.targets) : [];
-    const report = lines.length >= 2 ? phraseReport(result, lines) : [];
+    const report = lines.length ? phraseReport(result, lines) : [];
     const weak = weakPhrases(report);
     const noteLabel = (m) => (hasSa && store.settings.notation === 'sargam' ? `${swaraName(m, p.sa)} (${noteName(m)})` : noteName(m));
 

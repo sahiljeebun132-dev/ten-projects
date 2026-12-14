@@ -8,7 +8,7 @@ Aria listens to your voice in real time and coaches you from your very first not
 cd aria-vocal-coach
 npm install        # one dependency: the official Anthropic SDK (for the talking teacher)
 npm start          # → http://localhost:5190
-npm test           # 103 tests: pitch, tone, song lines, melody, scoring, coach, riyaaz, style learning, teacher, chat, live lessons, progress, server security
+npm test           # 104 tests: pitch, tone, song lines, melody, scoring, coach, riyaaz, style learning, teacher, chat, live lessons, progress, server security
 ```
 
 Node 20+. Open the URL in Chrome/Edge and allow the microphone. **Headphones give the most accurate coaching** (the mic won't hear the guide tones or tanpura). No mic? Settings → **Demo voice** runs a simulated singer so you can try everything.

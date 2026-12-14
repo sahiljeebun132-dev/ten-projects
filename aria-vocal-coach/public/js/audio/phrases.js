@@ -3,6 +3,9 @@
 // gets its own numbers; the weakest get specific advice (which note, how far off, which way); and a
 // line can be turned into a short "listen, then sing it back" exercise to repeat until it lands.
 
+/** Helper mode plays a line at this fraction of its speed. */
+export const HELPER_SPEED = 0.75;
+
 /** A line passes when this much of it is in tune and at most this share of its notes are missed. */
 export const PASS = { accuracy: 65, missedShare: 0.2 };
 
@@ -35,7 +38,7 @@ export function splitPhrases(targets, { gap = 0.4, maxDur = 6, minDur = 1.2 } = 
   }
   const span = (items) => Math.max(...items.map((x) => x.t.start + x.t.dur)) - items[0].t.start;
   const cut = (items) => {
-    if (items.length <= 2 || span(items) <= maxDur) return [items];
+    if (items.length < 2 || span(items) <= maxDur) return [items];
     let best = 1;
     let bestScore = -Infinity;
     for (let k = 1; k < items.length; k++) {
@@ -153,14 +156,21 @@ export function phraseAdvice(s, { label = (m) => String(m), when = null } = {}) 
   return { headline, tips: tips.slice(0, 3) };
 }
 
+/** How this try compares with the last: notes in tune, or failing that, how much of the line was on pitch. */
+export function progressText(s, prev) {
+  if (prev && s.hits !== prev.hits) return `${s.hits} of ${s.notes} notes now, ${s.hits > prev.hits ? 'up' : 'down'} from ${prev.hits}.`;
+  if (prev && Math.abs(s.accuracy - prev.accuracy) >= 3) return `${s.hits} of ${s.notes} notes in tune, ${s.accuracy}% of the line on pitch (${s.accuracy > prev.accuracy ? 'up' : 'down'} from ${prev.accuracy}%).`;
+  return `${s.hits} of ${s.notes} notes in tune, ${s.accuracy}% of the line on pitch.`;
+}
+
 /**
  * A line as an exercise: hear it (the original recording when `original`, else the guide), then a
- * short breath, then sing it back. In helper mode it is 25% slower and the guide sings along.
+ * short breath, then sing it back. In helper mode it plays at 75% speed and the guide sings along.
  * Returns the practice handoff plus `line` (the sung copy's target indices, for phraseStats) and
  * `backingWindow` ([from, to] seconds of the original to play, or null).
  */
 export function phraseExercise(p, phrase, { helper = false, original = false } = {}) {
-  const k = helper ? 1.25 : 1;
+  const k = helper ? 1 / HELPER_SPEED : 1;
   const useOriginal = original && !helper;
   const from = useOriginal ? Math.max(0, phrase.start - 0.15) : null;
   const lead = useOriginal ? phrase.start - from : 0.15;
